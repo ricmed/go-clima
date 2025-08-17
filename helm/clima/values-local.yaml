@@ -1,0 +1,59 @@
+# Configurações de local para o Helm Chart
+
+replicaCount: 1
+
+image:
+  repository: clima-app
+  tag: local
+  pullPolicy: Never
+
+service:
+  type: NodePort
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: false
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 250m
+    memory: 256Mi
+
+autoscaling:
+  enabled: false
+
+env:
+  PORT: "8080"
+  WEATHER_API_KEY: "chave_local_aqui"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# Configurações específicas para desenvolvimento local
+nodeSelector:
+  kubernetes.io/os: linux
+
+tolerations:
+  - key: "kubernetes.io/os"
+    operator: "Equal"
+    value: "linux"
+    effect: "NoSchedule"

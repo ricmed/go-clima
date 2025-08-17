@@ -1,0 +1,496 @@
+# Configurações de produção com observabilidade para o Helm Chart
+
+replicaCount: 5
+
+image:
+  repository: gcr.io/seu-projeto-id/clima
+  tag: latest
+  pullPolicy: Always
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/rate-limit: "1000"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+  hosts:
+    - host: clima.seudominio.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: clima-tls
+      hosts:
+        - clima.seudominio.com
+
+resources:
+  limits:
+    cpu: 1500m
+    memory: 1.5Gi
+  requests:
+    cpu: 750m
+    memory: 768Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 25
+  targetCPUUtilizationPercentage: 65
+  targetMemoryUtilizationPercentage: 75
+
+env:
+  PORT: "8080"
+  WEATHER_API_KEY: "sua_chave_producao_aqui"
+  LOG_LEVEL: "info"
+  METRICS_ENABLED: "true"
+  TRACING_ENABLED: "true"
+  OBSERVABILITY_MODE: "true"
+  TELEMETRY_ENABLED: "true"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 90
+  periodSeconds: 20
+  timeoutSeconds: 8
+  failureThreshold: 4
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 45
+  periodSeconds: 12
+  timeoutSeconds: 5
+  failureThreshold: 4
+
+# Configurações de observabilidade
+observability:
+  enabled: true
+  type: "comprehensive"
+  
+  # Configurações de telemetria
+  telemetry:
+    enabled: true
+    type: "open-telemetry"
+    version: "1.0"
+    sampling: 0.1
+    samplingType: "probabilistic"
+    correlation: true
+    baggage: true
+  
+  # Configurações de logs estruturados
+  structuredLogging:
+    enabled: true
+    format: "json"
+    level: "info"
+    output: "stdout"
+    includeCaller: true
+    includeFunction: false
+    includeTimestamp: true
+    includeTraceID: true
+    includeSpanID: true
+    includeRequestID: true
+    fields:
+      - name: "service"
+        value: "clima"
+      - name: "version"
+        value: "1.0.0"
+      - name: "environment"
+        value: "production"
+      - name: "region"
+        value: "us-central1"
+      - name: "zone"
+        value: "us-central1-a"
+  
+  # Configurações de métricas
+  metrics:
+    enabled: true
+    type: "prometheus"
+    port: 9090
+    path: "/metrics"
+    interval: "15s"
+    scrapeTimeout: "5s"
+    customMetrics: true
+    businessMetrics: true
+    applicationMetrics: true
+    infrastructureMetrics: true
+  
+  # Configurações de tracing distribuído
+  distributedTracing:
+    enabled: true
+    type: "jaeger"
+    backend: "jaeger"
+    endpoint: "http://jaeger:14268/api/traces"
+    sampling: 0.01
+    samplingType: "probabilistic"
+    correlation: true
+    baggage: true
+    contextPropagation: true
+    spanAttributes: true
+    events: true
+    links: true
+  
+  # Configurações de correlation IDs
+  correlationIDs:
+    enabled: true
+    type: "distributed"
+    header: "X-Correlation-ID"
+    generate: true
+    propagate: true
+    store: true
+    format: "uuid-v4"
+    length: 36
+  
+  # Configurações de request tracing
+  requestTracing:
+    enabled: true
+    type: "comprehensive"
+    captureHeaders: true
+    captureBody: false
+    captureQuery: true
+    capturePath: true
+    captureMethod: true
+    captureStatus: true
+    captureDuration: true
+    captureSize: true
+    captureUserAgent: true
+    captureIP: true
+  
+  # Configurações de performance monitoring
+  performanceMonitoring:
+    enabled: true
+    type: "real-time"
+    apm: true
+    profiling: true
+    memoryProfiling: true
+    cpuProfiling: true
+    goroutineProfiling: true
+    heapProfiling: true
+    blockProfiling: true
+    mutexProfiling: true
+  
+  # Configurações de business observability
+  businessObservability:
+    enabled: true
+    type: "comprehensive"
+    kpis: true
+    slas: true
+    businessMetrics: true
+    userJourney: true
+    conversionFunnel: true
+    revenueTracking: true
+    costTracking: true
+    efficiencyMetrics: true
+  
+  # Configurações de user experience monitoring
+  userExperienceMonitoring:
+    enabled: true
+    type: "real-user-monitoring"
+    performance: true
+    errors: true
+    userSessions: true
+    userActions: true
+    pageLoad: true
+    apiCalls: true
+    customEvents: true
+    userFeedback: true
+  
+  # Configurações de synthetic monitoring
+  syntheticMonitoring:
+    enabled: true
+    type: "automated"
+    uptime: true
+    performance: true
+    functionality: true
+    availability: true
+    responseTime: true
+    errorRate: true
+    geographic: true
+    browser: true
+    device: true
+  
+  # Configurações de alerting inteligente
+  intelligentAlerting:
+    enabled: true
+    type: "ai-powered"
+    anomalyDetection: true
+    predictiveAlerting: true
+    noiseReduction: true
+    correlation: true
+    rootCauseAnalysis: true
+    autoRemediation: true
+    escalation: true
+    notification: true
+  
+  # Configurações de dashboards inteligentes
+  intelligentDashboards:
+    enabled: true
+    type: "ai-powered"
+    autoDiscovery: true
+    anomalyHighlighting: true
+    trendAnalysis: true
+    forecasting: true
+    recommendations: true
+    personalization: true
+    collaboration: true
+    sharing: true
+  
+  # Configurações de incident management
+  incidentManagement:
+    enabled: true
+    type: "automated"
+    detection: true
+    classification: true
+    prioritization: true
+    assignment: true
+    escalation: true
+    resolution: true
+    postMortem: true
+    learning: true
+  
+  # Configurações de runbooks
+  runbooks:
+    enabled: true
+    type: "automated"
+    templates: true
+    procedures: true
+    checklists: true
+    automation: true
+    integration: true
+    versioning: true
+    collaboration: true
+  
+  # Configurações de knowledge base
+  knowledgeBase:
+    enabled: true
+    type: "centralized"
+    articles: true
+    troubleshooting: true
+    bestPractices: true
+    lessonsLearned: true
+    search: true
+    categorization: true
+    tagging: true
+    feedback: true
+  
+  # Configurações de compliance
+  compliance:
+    enabled: true
+    type: "automated"
+    audit: true
+    reporting: true
+    certification: true
+    monitoring: true
+    alerting: true
+    remediation: true
+    documentation: true
+  
+  # Configurações de security observability
+  securityObservability:
+    enabled: true
+    type: "comprehensive"
+    threatDetection: true
+    vulnerabilityScanning: true
+    accessMonitoring: true
+    dataProtection: true
+    complianceMonitoring: true
+    incidentResponse: true
+    forensics: true
+    threatIntelligence: true
+  
+  # Configurações de data observability
+  dataObservability:
+    enabled: true
+    type: "comprehensive"
+    dataQuality: true
+    dataLineage: true
+    dataCatalog: true
+    dataGovernance: true
+    dataPrivacy: true
+    dataSecurity: true
+    dataCompliance: true
+    dataAudit: true
+  
+  # Configurações de cost observability
+  costObservability:
+    enabled: true
+    type: "real-time"
+    costTracking: true
+    costAllocation: true
+    costOptimization: true
+    costForecasting: true
+    costAlerting: true
+    costReporting: true
+    costGovernance: true
+    costAutomation: true
+  
+  # Configurações de sustainability observability
+  sustainabilityObservability:
+    enabled: true
+    type: "comprehensive"
+    carbonFootprint: true
+    energyConsumption: true
+    resourceEfficiency: true
+    wasteReduction: true
+    sustainabilityMetrics: true
+    sustainabilityReporting: true
+    sustainabilityGoals: true
+    sustainabilityAutomation: true
+  
+  # Configurações de integration
+  integrations:
+    enabled: true
+    type: "comprehensive"
+    apm: true
+    logging: true
+    monitoring: true
+    alerting: true
+    ticketing: true
+    chat: true
+    email: true
+    sms: true
+    phone: true
+    webhook: true
+    api: true
+    database: true
+    messageQueue: true
+    streamProcessing: true
+    dataWarehouse: true
+    dataLake: true
+    machineLearning: true
+    artificialIntelligence: true
+  
+  # Configurações de export
+  export:
+    enabled: true
+    type: "comprehensive"
+    formats:
+      - json
+      - yaml
+      - csv
+      - xml
+      - protobuf
+      - avro
+      - parquet
+    destinations:
+      - local
+      - s3
+      - gcs
+      - azure
+      - kafka
+      - rabbitmq
+      - elasticsearch
+      - influxdb
+      - prometheus
+      - datadog
+      - newrelic
+      - splunk
+      - sumologic
+      - logzio
+      - loggly
+      - papertrail
+  
+  # Configurações de retention
+  retention:
+    enabled: true
+    type: "configurable"
+    logs: "90d"
+    metrics: "1y"
+    traces: "30d"
+    profiles: "7d"
+    events: "1y"
+    alerts: "1y"
+    incidents: "5y"
+    runbooks: "10y"
+    knowledge: "10y"
+    compliance: "7y"
+    security: "7y"
+    audit: "7y"
+  
+  # Configurações de backup
+  backup:
+    enabled: true
+    type: "automated"
+    schedule: "0 2 * * *"
+    retention: "1y"
+    encryption: true
+    compression: true
+    deduplication: true
+    verification: true
+    testing: true
+    monitoring: true
+  
+  # Configurações de disaster recovery
+  disasterRecovery:
+    enabled: true
+    type: "automated"
+    rto: "4h"
+    rpo: "1h"
+    regions: 3
+    zones: 6
+    automation: true
+    testing: true
+    monitoring: true
+    alerting: true
+  
+  # Configurações de scalability
+  scalability:
+    enabled: true
+    type: "auto"
+    horizontal: true
+    vertical: true
+    diagonal: true
+    predictive: true
+    reactive: true
+    proactive: true
+    adaptive: true
+  
+  # Configurações de performance
+  performance:
+    enabled: true
+    type: "optimized"
+    optimization: true
+    tuning: true
+    profiling: true
+    benchmarking: true
+    loadTesting: true
+    stressTesting: true
+    chaosTesting: true
+  
+  # Configurações de reliability
+  reliability:
+    enabled: true
+    type: "high"
+    availability: "99.99%"
+    durability: "99.999999999%"
+    consistency: "strong"
+    faultTolerance: true
+    selfHealing: true
+    autoRecovery: true
+    gracefulDegradation: true
+  
+  # Configurações de maintainability
+  maintainability:
+    enabled: true
+    type: "high"
+    modularity: true
+    reusability: true
+    testability: true
+    debuggability: true
+    deployability: true
+    operability: true
+    observability: true

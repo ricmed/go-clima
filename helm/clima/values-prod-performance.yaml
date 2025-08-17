@@ -1,0 +1,378 @@
+# Configurações de produção com performance para o Helm Chart
+
+replicaCount: 10
+
+image:
+  repository: gcr.io/seu-projeto-id/clima
+  tag: latest
+  pullPolicy: Always
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/rate-limit: "10000"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+    nginx.ingress.kubernetes.io/enable-real-ip: "true"
+    nginx.ingress.kubernetes.io/real-ip-header: "X-Forwarded-For"
+    nginx.ingress.kubernetes.io/real-ip-recursive: "true"
+  hosts:
+    - host: clima.seudominio.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: clima-tls
+      hosts:
+        - clima.seudominio.com
+
+resources:
+  limits:
+    cpu: 3000m
+    memory: 3Gi
+  requests:
+    cpu: 1500m
+    memory: 1.5Gi
+
+autoscaling:
+  enabled: true
+  minReplicas: 5
+  maxReplicas: 100
+  targetCPUUtilizationPercentage: 50
+  targetMemoryUtilizationPercentage: 60
+  targetConcurrency: 100
+
+env:
+  PORT: "8080"
+  WEATHER_API_KEY: "sua_chave_producao_aqui"
+  LOG_LEVEL: "info"
+  METRICS_ENABLED: "true"
+  TRACING_ENABLED: "true"
+  PERFORMANCE_MODE: "true"
+  GOMAXPROCS: "4"
+  GOMEMLIMIT: "2GiB"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 120
+  periodSeconds: 30
+  timeoutSeconds: 10
+  failureThreshold: 5
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 60
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+# Configurações de performance
+performance:
+  enabled: true
+  type: high-performance
+  
+  # Configurações de CPU
+  cpu:
+    policy: "performance"
+    governor: "performance"
+    frequency: "maximum"
+    cores: 4
+    threads: 8
+  
+  # Configurações de memória
+  memory:
+    policy: "performance"
+    hugePages: true
+    hugePageSize: "2Mi"
+    swap: false
+    overcommit: false
+  
+  # Configurações de rede
+  network:
+    policy: "performance"
+    tcpOptimizations: true
+    udpOptimizations: true
+    bufferSize: "16Mi"
+    congestionControl: "bbr"
+    tcpFastOpen: true
+    tcpNoDelay: true
+  
+  # Configurações de storage
+  storage:
+    policy: "performance"
+    type: "ssd"
+    iops: 10000
+    throughput: "1Gi"
+    cache: true
+    cacheSize: "1Gi"
+  
+  # Configurações de cache
+  cache:
+    enabled: true
+    type: "redis-cluster"
+    ttl: 600
+    maxSize: 10000
+    evictionPolicy: "lru"
+    compression: true
+    serialization: "msgpack"
+  
+  # Configurações de load balancing
+  loadBalancing:
+    enabled: true
+    type: "least-connections"
+    algorithm: "least_conn"
+    healthCheck: true
+    healthCheckInterval: "5s"
+    healthCheckTimeout: "3s"
+    healthCheckFailures: 3
+  
+  # Configurações de connection pooling
+  connectionPooling:
+    enabled: true
+    type: "database"
+    maxConnections: 1000
+    minConnections: 100
+    maxIdleTime: "5m"
+    connectionTimeout: "30s"
+  
+  # Configurações de compression
+  compression:
+    enabled: true
+    type: "gzip"
+    level: 6
+    minSize: "1Ki"
+    types:
+      - "text/plain"
+      - "text/html"
+      - "text/css"
+      - "application/json"
+      - "application/javascript"
+  
+  # Configurações de CDN
+  cdn:
+    enabled: true
+    type: "cloudflare"
+    cacheControl: "public, max-age=3600"
+    compression: true
+    minification: true
+  
+  # Configurações de rate limiting
+  rateLimit:
+    enabled: true
+    requests: 10000
+    window: "1m"
+    burst: 1000
+    perIP: true
+    perUser: true
+    distributed: true
+  
+  # Configurações de queuing
+  queuing:
+    enabled: true
+    type: "redis"
+    maxSize: 10000
+    timeout: "30s"
+    retryAttempts: 3
+    retryDelay: "1s"
+  
+  # Configurações de circuit breaker
+  circuitBreaker:
+    enabled: true
+    type: "hystrix"
+    threshold: 50
+    timeout: "5s"
+    fallback: true
+  
+  # Configurações de timeout
+  timeout:
+    enabled: true
+    connection: "30s"
+    read: "60s"
+    write: "60s"
+    idle: "300s"
+  
+  # Configurações de retry
+  retry:
+    enabled: true
+    attempts: 3
+    backoff: "exponential"
+    initialDelay: "100ms"
+    maxDelay: "5s"
+  
+  # Configurações de health check
+  healthCheck:
+    enabled: true
+    detailed: true
+    includeMetrics: true
+    includeDependencies: true
+    includePerformance: true
+    timeout: "10s"
+  
+  # Configurações de monitoring
+  monitoring:
+    enabled: true
+    type: "prometheus"
+    port: 9090
+    path: "/metrics"
+    interval: "15s"
+    scrapeTimeout: "5s"
+  
+  # Configurações de alertas de performance
+  alerts:
+    enabled: true
+    rules:
+      - alert: "High Response Time"
+        expr: "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 0.5"
+        for: "2m"
+        labels:
+          severity: "warning"
+        annotations:
+          summary: "High response time detected"
+          description: "95th percentile response time is {{ $value }}s"
+      
+      - alert: "High Error Rate"
+        expr: "rate(http_requests_total{status=~\"5..\"}[5m]) > 0.05"
+        for: "2m"
+        labels:
+          severity: "critical"
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate is {{ $value }} errors per second"
+      
+      - alert: "High CPU Usage"
+        expr: "rate(container_cpu_usage_seconds_total{container=\"clima\"}[5m]) > 0.8"
+        for: "5m"
+        labels:
+          severity: "warning"
+        annotations:
+          summary: "High CPU usage detected"
+          description: "CPU usage is {{ $value }} cores"
+      
+      - alert: "High Memory Usage"
+        expr: "container_memory_usage_bytes{container=\"clima\"} > 2.5e9"
+        for: "5m"
+        labels:
+          severity: "warning"
+        annotations:
+          summary: "High memory usage detected"
+          description: "Memory usage is {{ $value }} bytes"
+  
+  # Configurações de benchmarking
+  benchmarking:
+    enabled: true
+    type: "automated"
+    schedule: "0 2 * * *"
+    duration: "1h"
+    concurrency: 1000
+    requests: 100000
+  
+  # Configurações de profiling
+  profiling:
+    enabled: true
+    type: "continuous"
+    port: 6060
+    path: "/debug/pprof"
+    sampling: 0.1
+  
+  # Configurações de tracing
+  tracing:
+    enabled: true
+    backend: "jaeger"
+    endpoint: "http://jaeger:14268/api/traces"
+    sampling: 0.01
+    samplingType: "probabilistic"
+  
+  # Configurações de logging
+  logging:
+    enabled: true
+    level: "info"
+    format: "json"
+    output: "stdout"
+    includeCaller: true
+    includeFunction: false
+    includeTimestamp: true
+    structured: true
+  
+  # Configurações de métricas customizadas
+  customMetrics:
+    enabled: true
+    metrics:
+      - name: "http_requests_total"
+        type: "counter"
+        help: "Total number of HTTP requests"
+        labels: ["method", "route", "status"]
+      
+      - name: "http_request_duration_seconds"
+        type: "histogram"
+        help: "HTTP request duration in seconds"
+        buckets: [0.1, 0.25, 0.5, 1, 2.5, 5, 10]
+        labels: ["method", "route"]
+      
+      - name: "http_requests_in_flight"
+        type: "gauge"
+        help: "Current number of HTTP requests being processed"
+        labels: ["method", "route"]
+  
+  # Configurações de otimizações específicas
+  optimizations:
+    enabled: true
+    type: "comprehensive"
+    
+    # Otimizações de Go
+    go:
+      gcPercent: 100
+      maxProcs: 4
+      memLimit: "2GiB"
+      stackSize: "2Mi"
+    
+    # Otimizações de HTTP
+    http:
+      keepAlive: true
+      keepAliveTimeout: "30s"
+      maxIdleConns: 100
+      maxIdleConnsPerHost: 10
+      idleConnTimeout: "90s"
+      tlsHandshakeTimeout: "10s"
+      expectContinueTimeout: "1s"
+    
+    # Otimizações de JSON
+    json:
+      useNumber: true
+      disallowUnknownFields: false
+      useHTMLEscape: false
+    
+    # Otimizações de regex
+    regex:
+      compileOnce: true
+      cacheSize: 1000
+    
+    # Otimizações de string
+    string:
+      useBuilder: true
+      preallocate: true
+    
+    # Otimizações de slice
+    slice:
+      preallocate: true
+      capacity: 1000
+    
+    # Otimizações de map
+    map:
+      preallocate: true
+      capacity: 1000

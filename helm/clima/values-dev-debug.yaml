@@ -1,0 +1,109 @@
+# Configurações de desenvolvimento com debug para o Helm Chart
+
+replicaCount: 1
+
+image:
+  repository: clima-app
+  tag: dev-debug
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: false
+
+resources:
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+  requests:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+
+env:
+  PORT: "8080"
+  WEATHER_API_KEY: "chave_dev_debug_aqui"
+  DEBUG: "true"
+  LOG_LEVEL: "debug"
+  TRACE_ENABLED: "true"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 60
+  periodSeconds: 30
+  timeoutSeconds: 10
+  failureThreshold: 5
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 30
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+# Configurações de debug
+debug:
+  enabled: true
+  port: 40000
+  image: nicolaka/netshoot:latest
+
+# Configurações de desenvolvimento
+development:
+  hotReload: true
+  sourceMaps: true
+  profiling: true
+
+# Configurações de logging
+logging:
+  level: debug
+  format: json
+  output: stdout
+  includeCaller: true
+  includeFunction: true
+
+# Configurações de métricas
+metrics:
+  enabled: true
+  port: 9090
+  path: /metrics
+
+# Configurações de tracing
+tracing:
+  enabled: true
+  backend: jaeger
+  endpoint: http://jaeger:14268/api/traces
+
+# Configurações de cache local
+cache:
+  enabled: true
+  type: memory
+  ttl: 60
+
+# Configurações de rate limiting local
+rateLimit:
+  enabled: true
+  requests: 10000
+  window: 1m
+
+# Configurações de health check detalhado
+healthCheck:
+  detailed: true
+  includeMetrics: true
+  includeDependencies: true
+
+# Configurações de desenvolvimento local
+localDevelopment:
+  enabled: true
+  mountSource: true
+  syncFiles: true
+  hotReload: true

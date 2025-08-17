@@ -1,0 +1,194 @@
+# Configurações de desenvolvimento com hot reload para o Helm Chart
+
+replicaCount: 1
+
+image:
+  repository: clima-app
+  tag: dev-hot-reload
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: false
+
+resources:
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+  requests:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+
+env:
+  PORT: "8080"
+  WEATHER_API_KEY: "chave_dev_hot_reload_aqui"
+  DEBUG: "true"
+  LOG_LEVEL: "debug"
+  HOT_RELOAD: "true"
+  WATCH_FILES: "true"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 60
+  periodSeconds: 30
+  timeoutSeconds: 10
+  failureThreshold: 5
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 30
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+# Configurações de hot reload
+hotReload:
+  enabled: true
+  type: file-watcher
+  watchPaths:
+    - /app
+    - /app/main.go
+    - /app/*.go
+  ignorePaths:
+    - /app/vendor
+    - /app/.git
+    - /app/node_modules
+  debounce: 100ms
+  restartPolicy: always
+
+# Configurações de desenvolvimento
+development:
+  hotReload: true
+  sourceMaps: true
+  profiling: true
+  debugging: true
+  liveCoding: true
+
+# Configurações de logging
+logging:
+  level: debug
+  format: json
+  output: stdout
+  includeCaller: true
+  includeFunction: true
+  includeTimestamp: true
+
+# Configurações de métricas
+metrics:
+  enabled: true
+  port: 9090
+  path: /metrics
+  interval: 10s
+
+# Configurações de tracing
+tracing:
+  enabled: true
+  backend: jaeger
+  endpoint: http://jaeger:14268/api/traces
+  sampling: 1.0
+
+# Configurações de cache local
+cache:
+  enabled: true
+  type: memory
+  ttl: 30
+  maxSize: 100
+
+# Configurações de rate limiting local
+rateLimit:
+  enabled: true
+  requests: 100000
+  window: 1m
+
+# Configurações de health check detalhado
+healthCheck:
+  detailed: true
+  includeMetrics: true
+  includeDependencies: true
+  includeFileSystem: true
+
+# Configurações de desenvolvimento local
+localDevelopment:
+  enabled: true
+  mountSource: true
+  syncFiles: true
+  hotReload: true
+  liveReload: true
+  browserSync: true
+
+# Configurações de volumes para desenvolvimento
+volumes:
+  - name: source-code
+    hostPath:
+      path: /caminho/para/seu/codigo
+      type: Directory
+  - name: config
+    configMap:
+      name: clima-dev-config
+
+volumeMounts:
+  - name: source-code
+    mountPath: /app
+    readOnly: false
+  - name: config
+    mountPath: /app/config
+    readOnly: true
+
+# Configurações de sidecar para desenvolvimento
+sidecar:
+  enabled: true
+  image: nicolaka/netshoot:latest
+  command: ["/bin/bash"]
+  args: ["-c", "while true; do sleep 3600; done"]
+  ports:
+    - containerPort: 40000
+      name: debug
+
+# Configurações de port forwarding
+portForward:
+  enabled: true
+  ports:
+    - 8080:8080
+    - 40000:40000
+    - 9090:9090
+
+# Configurações de debug
+debug:
+  enabled: true
+  port: 40000
+  image: nicolaka/netshoot:latest
+  command: ["/bin/bash"]
+  args: ["-c", "while true; do sleep 3600; done"]
+
+# Configurações de desenvolvimento com IDE
+ide:
+  enabled: true
+  type: vscode
+  extensions:
+    - ms-vscode.go
+    - golang.go
+  settings:
+    go.useLanguageServer: true
+    go.lintOnSave: true
+    go.formatTool: gofmt
+
+# Configurações de desenvolvimento com Docker
+docker:
+  enabled: true
+  buildContext: .
+  dockerfile: Dockerfile.dev
+  target: development
+  args:
+    GO_VERSION: 1.21
+    BUILDKIT_INLINE_CACHE: 1

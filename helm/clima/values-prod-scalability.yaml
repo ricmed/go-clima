@@ -1,0 +1,531 @@
+# Configurações de produção com escalabilidade para o Helm Chart
+
+replicaCount: 20
+
+image:
+  repository: gcr.io/seu-projeto-id/clima
+  tag: latest
+  pullPolicy: Always
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/rate-limit: "50000"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+    nginx.ingress.kubernetes.io/enable-real-ip: "true"
+    nginx.ingress.kubernetes.io/real-ip-header: "X-Forwarded-For"
+    nginx.ingress.kubernetes.io/real-ip-recursive: "true"
+    nginx.ingress.kubernetes.io/upstream-hash-by: "$remote_addr"
+  hosts:
+    - host: clima.seudominio.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: clima-tls
+      hosts:
+        - clima.seudominio.com
+
+resources:
+  limits:
+    cpu: 4000m
+    memory: 4Gi
+  requests:
+    cpu: 2000m
+    memory: 2Gi
+
+autoscaling:
+  enabled: true
+  minReplicas: 10
+  maxReplicas: 500
+  targetCPUUtilizationPercentage: 40
+  targetMemoryUtilizationPercentage: 50
+  targetConcurrency: 200
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 10
+        periodSeconds: 60
+      - type: Pods
+        value: 5
+        periodSeconds: 60
+      selectPolicy: Min
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+      - type: Percent
+        value: 50
+        periodSeconds: 60
+      - type: Pods
+        value: 10
+        periodSeconds: 60
+      selectPolicy: Max
+
+env:
+  PORT: "8080"
+  WEATHER_API_KEY: "sua_chave_producao_aqui"
+  LOG_LEVEL: "info"
+  METRICS_ENABLED: "true"
+  TRACING_ENABLED: "true"
+  SCALABILITY_MODE: "true"
+  GOMAXPROCS: "8"
+  GOMEMLIMIT: "4GiB"
+  CLUSTER_SIZE: "large"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 180
+  periodSeconds: 45
+  timeoutSeconds: 15
+  failureThreshold: 6
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 90
+  periodSeconds: 20
+  timeoutSeconds: 8
+  failureThreshold: 5
+
+# Configurações de escalabilidade
+scalability:
+  enabled: true
+  type: "enterprise"
+  
+  # Configurações de cluster
+  cluster:
+    type: "multi-zone"
+    zones: 3
+    regions: 2
+    nodes: 100
+    pods: 1000
+  
+  # Configurações de distribuição
+  distribution:
+    enabled: true
+    type: "global"
+    strategy: "round-robin"
+    healthCheck: true
+    failover: true
+    loadBalancing: "least-connections"
+  
+  # Configurações de particionamento
+  partitioning:
+    enabled: true
+    type: "horizontal"
+    strategy: "hash-based"
+    key: "cep"
+    partitions: 100
+  
+  # Configurações de sharding
+  sharding:
+    enabled: true
+    type: "database"
+    strategy: "consistent-hashing"
+    replicas: 3
+    shards: 50
+  
+  # Configurações de replicação
+  replication:
+    enabled: true
+    type: "asynchronous"
+    strategy: "leader-follower"
+    replicas: 3
+    consistency: "eventual"
+  
+  # Configurações de cache distribuído
+  distributedCache:
+    enabled: true
+    type: "redis-cluster"
+    nodes: 20
+    shards: 100
+    replicas: 3
+    ttl: 1800
+    maxSize: 100000
+    evictionPolicy: "lru"
+    compression: true
+    serialization: "protobuf"
+  
+  # Configurações de load balancing
+  loadBalancing:
+    enabled: true
+    type: "multi-layer"
+    layers:
+      - name: "global"
+        type: "geo-based"
+        algorithm: "weighted-round-robin"
+        healthCheck: true
+        failover: true
+      - name: "regional"
+        type: "least-connections"
+        algorithm: "least_conn"
+        healthCheck: true
+        failover: true
+      - name: "local"
+        type: "ip-hash"
+        algorithm: "ip_hash"
+        healthCheck: true
+        sticky: true
+  
+  # Configurações de connection pooling
+  connectionPooling:
+    enabled: true
+    type: "distributed"
+    maxConnections: 10000
+    minConnections: 1000
+    maxIdleTime: "10m"
+    connectionTimeout: "60s"
+    poolSize: 100
+  
+  # Configurações de rate limiting distribuído
+  distributedRateLimit:
+    enabled: true
+    type: "redis"
+    strategy: "token-bucket"
+    requests: 100000
+    window: "1m"
+    burst: 10000
+    perIP: true
+    perUser: true
+    distributed: true
+    sync: true
+  
+  # Configurações de queuing distribuída
+  distributedQueuing:
+    enabled: true
+    type: "redis-streams"
+    maxSize: 100000
+    timeout: "60s"
+    retryAttempts: 5
+    retryDelay: "5s"
+    deadLetterQueue: true
+    priority: true
+  
+  # Configurações de circuit breaker distribuído
+  distributedCircuitBreaker:
+    enabled: true
+    type: "hystrix"
+    threshold: 100
+    timeout: "10s"
+    fallback: true
+    distributed: true
+    sync: true
+  
+  # Configurações de timeout escalável
+  scalableTimeout:
+    enabled: true
+    type: "adaptive"
+    baseTimeout: "30s"
+    maxTimeout: "300s"
+    minTimeout: "5s"
+    factor: 2
+    jitter: true
+  
+  # Configurações de retry escalável
+  scalableRetry:
+    enabled: true
+    type: "exponential-backoff"
+    attempts: 5
+    backoff: "exponential"
+    initialDelay: "100ms"
+    maxDelay: "30s"
+    factor: 2
+    jitter: true
+  
+  # Configurações de health check escalável
+  scalableHealthCheck:
+    enabled: true
+    type: "distributed"
+    detailed: true
+    includeMetrics: true
+    includeDependencies: true
+    includePerformance: true
+    includeScalability: true
+    timeout: "20s"
+    interval: "30s"
+  
+  # Configurações de monitoring escalável
+  scalableMonitoring:
+    enabled: true
+    type: "prometheus-federation"
+    port: 9090
+    path: "/metrics"
+    interval: "10s"
+    scrapeTimeout: "5s"
+    federation: true
+    remoteWrite: true
+  
+  # Configurações de alertas escaláveis
+  scalableAlerts:
+    enabled: true
+    rules:
+      - alert: "High Response Time"
+        expr: "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 1.0"
+        for: "3m"
+        labels:
+          severity: "warning"
+        annotations:
+          summary: "High response time detected"
+          description: "95th percentile response time is {{ $value }}s"
+      
+      - alert: "High Error Rate"
+        expr: "rate(http_requests_total{status=~\"5..\"}[5m]) > 0.1"
+        for: "3m"
+        labels:
+          severity: "critical"
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate is {{ $value }} errors per second"
+      
+      - alert: "High CPU Usage"
+        expr: "rate(container_cpu_usage_seconds_total{container=\"clima\"}[5m]) > 0.7"
+        for: "10m"
+        labels:
+          severity: "warning"
+        annotations:
+          summary: "High CPU usage detected"
+          description: "CPU usage is {{ $value }} cores"
+      
+      - alert: "High Memory Usage"
+        expr: "container_memory_usage_bytes{container=\"clima\"} > 3.5e9"
+        for: "10m"
+        labels:
+          severity: "warning"
+        annotations:
+          summary: "High memory usage detected"
+          description: "Memory usage is {{ $value }} bytes"
+      
+      - alert: "High Pod Count"
+        expr: "kube_deployment_status_replicas{deployment=\"clima\"} > 100"
+        for: "5m"
+        labels:
+          severity: "info"
+        annotations:
+          summary: "High pod count detected"
+          description: "Pod count is {{ $value }}"
+      
+      - alert: "High Request Rate"
+        expr: "rate(http_requests_total[5m]) > 1000"
+        for: "5m"
+        labels:
+          severity: "info"
+        annotations:
+          summary: "High request rate detected"
+          description: "Request rate is {{ $value }} requests per second"
+  
+  # Configurações de benchmarking escalável
+  scalableBenchmarking:
+    enabled: true
+    type: "distributed"
+    schedule: "0 2 * * *"
+    duration: "2h"
+    concurrency: 10000
+    requests: 1000000
+    distributed: true
+    nodes: 10
+  
+  # Configurações de profiling escalável
+  scalableProfiling:
+    enabled: true
+    type: "sampled"
+    port: 6060
+    path: "/debug/pprof"
+    sampling: 0.01
+    distributed: true
+  
+  # Configurações de tracing escalável
+  scalableTracing:
+    enabled: true
+    backend: "jaeger"
+    endpoint: "http://jaeger:14268/api/traces"
+    sampling: 0.001
+    samplingType: "probabilistic"
+    distributed: true
+    correlation: true
+  
+  # Configurações de logging escalável
+  scalableLogging:
+    enabled: true
+    level: "info"
+    format: "json"
+    output: "stdout"
+    includeCaller: true
+    includeFunction: false
+    includeTimestamp: true
+    structured: true
+    distributed: true
+    aggregation: true
+  
+  # Configurações de métricas escaláveis
+  scalableMetrics:
+    enabled: true
+    metrics:
+      - name: "http_requests_total"
+        type: "counter"
+        help: "Total number of HTTP requests"
+        labels: ["method", "route", "status", "zone", "region"]
+      
+      - name: "http_request_duration_seconds"
+        type: "histogram"
+        help: "HTTP request duration in seconds"
+        buckets: [0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60]
+        labels: ["method", "route", "zone", "region"]
+      
+      - name: "http_requests_in_flight"
+        type: "gauge"
+        help: "Current number of HTTP requests being processed"
+        labels: ["method", "route", "zone", "region"]
+      
+      - name: "pod_count"
+        type: "gauge"
+        help: "Current number of pods"
+        labels: ["zone", "region", "deployment"]
+      
+      - name: "request_rate"
+        type: "gauge"
+        help: "Current request rate"
+        labels: ["zone", "region"]
+  
+  # Configurações de otimizações escaláveis
+  scalableOptimizations:
+    enabled: true
+    type: "comprehensive"
+    
+    # Otimizações de Go
+    go:
+      gcPercent: 200
+      maxProcs: 8
+      memLimit: "4GiB"
+      stackSize: "4Mi"
+    
+    # Otimizações de HTTP
+    http:
+      keepAlive: true
+      keepAliveTimeout: "60s"
+      maxIdleConns: 1000
+      maxIdleConnsPerHost: 100
+      idleConnTimeout: "300s"
+      tlsHandshakeTimeout: "30s"
+      expectContinueTimeout: "5s"
+    
+    # Otimizações de JSON
+    json:
+      useNumber: true
+      disallowUnknownFields: false
+      useHTMLEscape: false
+    
+    # Otimizações de regex
+    regex:
+      compileOnce: true
+      cacheSize: 10000
+    
+    # Otimizações de string
+    string:
+      useBuilder: true
+      preallocate: true
+    
+    # Otimizações de slice
+    slice:
+      preallocate: true
+      capacity: 10000
+    
+    # Otimizações de map
+    map:
+      preallocate: true
+      capacity: 10000
+  
+  # Configurações de backup escalável
+  scalableBackup:
+    enabled: true
+    type: "incremental"
+    schedule: "0 2 * * *"
+    retention: 365
+    encryption: true
+    crossRegion: true
+    compression: true
+    deduplication: true
+  
+  # Configurações de disaster recovery escalável
+  scalableDisasterRecovery:
+    enabled: true
+    type: "multi-region"
+    regions: 5
+    rto: "2h"
+    rpo: "30m"
+    automated: true
+    testing: true
+  
+  # Configurações de auto-scaling
+  autoScaling:
+    enabled: true
+    type: "predictive"
+    metrics:
+      - type: "Resource"
+        resource:
+          name: "cpu"
+          target:
+            type: "Utilization"
+            averageUtilization: 40
+      - type: "Resource"
+        resource:
+          name: "memory"
+          target:
+            type: "Utilization"
+            averageUtilization: 50
+      - type: "Object"
+        object:
+          metric:
+            name: "requests-per-second"
+          describedObject:
+            apiVersion: "autoscaling/v2"
+            kind: "Service"
+            name: "clima"
+          target:
+            type: "AverageValue"
+            averageValue: 1000
+      - type: "Pods"
+        pods:
+          metric:
+            name: "packets-per-second"
+          target:
+            type: "AverageValue"
+            averageValue: 1000
+    behavior:
+      scaleDown:
+        stabilizationWindowSeconds: 600
+        policies:
+        - type: "Percent"
+          value: 20
+          periodSeconds: 120
+        - type: "Pods"
+          value: 10
+          periodSeconds: 120
+        selectPolicy: "Min"
+      scaleUp:
+        stabilizationWindowSeconds: 120
+        policies:
+        - type: "Percent"
+          value: 100
+          periodSeconds: 120
+        - type: "Pods"
+          value: 20
+          periodSeconds: 120
+        selectPolicy: "Max"

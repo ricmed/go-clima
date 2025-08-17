@@ -1,0 +1,17 @@
+apiVersion: v2
+name: clima
+description: Sistema de consulta de clima por CEP
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - clima
+  - cep
+  - go
+  - api
+home: https://github.com/seu-usuario/clima
+sources:
+  - https://github.com/seu-usuario/clima
+maintainers:
+  - name: Seu Nome
+    email: seu-email@exemplo.com

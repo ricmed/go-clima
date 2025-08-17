@@ -1,0 +1,84 @@
+# Configurações de minikube para o Helm Chart
+
+replicaCount: 1
+
+image:
+  repository: clima-app
+  tag: minikube
+  pullPolicy: Never
+
+service:
+  type: NodePort
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+  hosts:
+    - host: clima.local
+      paths:
+        - path: /
+          pathType: Prefix
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 250m
+    memory: 256Mi
+
+autoscaling:
+  enabled: false
+
+env:
+  PORT: "8080"
+  WEATHER_API_KEY: "chave_minikube_aqui"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# Configurações específicas para minikube
+nodeSelector:
+  kubernetes.io/os: linux
+
+tolerations:
+  - key: "kubernetes.io/os"
+    operator: "Equal"
+    value: "linux"
+    effect: "NoSchedule"
+
+# Configurações para desenvolvimento local
+persistence:
+  enabled: false
+
+# Configurações para ingress local
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+  hosts:
+    - host: clima.local
+      paths:
+        - path: /
+          pathType: Prefix

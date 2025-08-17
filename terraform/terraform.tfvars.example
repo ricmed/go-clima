@@ -1,0 +1,11 @@
+# Configurações do projeto
+project_id = "seu-projeto-id"
+
+# Região para deploy
+region = "us-central1"
+
+# Chave da API WeatherAPI
+weather_api_key = "sua_chave_aqui"
+
+# Ambiente
+environment = "dev"

@@ -1,0 +1,186 @@
+# Configurações de produção com monitoramento para o Helm Chart
+
+replicaCount: 5
+
+image:
+  repository: gcr.io/seu-projeto-id/clima
+  tag: latest
+  pullPolicy: Always
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/rate-limit: "1000"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+  hosts:
+    - host: clima.seudominio.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: clima-tls
+      hosts:
+        - clima.seudominio.com
+
+resources:
+  limits:
+    cpu: 1500m
+    memory: 1.5Gi
+  requests:
+    cpu: 750m
+    memory: 768Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 25
+  targetCPUUtilizationPercentage: 65
+  targetMemoryUtilizationPercentage: 75
+
+env:
+  PORT: "8080"
+  WEATHER_API_KEY: "sua_chave_producao_aqui"
+  LOG_LEVEL: "info"
+  METRICS_ENABLED: "true"
+  TRACING_ENABLED: "true"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 90
+  periodSeconds: 20
+  timeoutSeconds: 8
+  failureThreshold: 4
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 45
+  periodSeconds: 12
+  timeoutSeconds: 5
+  failureThreshold: 4
+
+# Configurações de monitoramento
+monitoring:
+  enabled: true
+  type: prometheus
+  port: 9090
+  path: /metrics
+  interval: 30s
+  scrapeTimeout: 10s
+
+# Configurações de alertas
+alerts:
+  enabled: true
+  rules:
+    - alert: HighCPUUsage
+      expr: container_cpu_usage_seconds_total{container="clima"} > 0.8
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High CPU usage detected"
+        description: "Container {{ $labels.container }} has high CPU usage"
+
+    - alert: HighMemoryUsage
+      expr: container_memory_usage_bytes{container="clima"} > 1.2e9
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High memory usage detected"
+        description: "Container {{ $labels.container }} has high memory usage"
+
+    - alert: HighErrorRate
+      expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.1
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: "High error rate detected"
+        description: "Error rate is {{ $value }} errors per second"
+
+# Configurações de logging
+logging:
+  enabled: true
+  level: info
+  format: json
+  output: stdout
+  includeCaller: true
+  includeFunction: false
+
+# Configurações de tracing
+tracing:
+  enabled: true
+  backend: jaeger
+  endpoint: http://jaeger:14268/api/traces
+  sampling: 0.1
+
+# Configurações de cache
+cache:
+  enabled: true
+  type: redis
+  ttl: 300
+  maxSize: 1000
+
+# Configurações de rate limiting
+rateLimit:
+  enabled: true
+  requests: 1000
+  window: 1m
+  burst: 200
+
+# Configurações de health check
+healthCheck:
+  detailed: true
+  includeMetrics: true
+  includeDependencies: true
+  timeout: 10s
+
+# Configurações de segurança
+security:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+  readOnlyRootFilesystem: false
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+# Configurações de rede
+network:
+  dnsPolicy: ClusterFirst
+  restartPolicy: Always
+  terminationGracePeriodSeconds: 30
+
+# Configurações de backup
+backup:
+  enabled: true
+  schedule: "0 2 * * *"
+  retention: 30
+  type: automated
+
+# Configurações de disaster recovery
+disasterRecovery:
+  enabled: true
+  type: multi-region
+  regions:
+    - us-central1
+    - us-east1
+    - europe-west1

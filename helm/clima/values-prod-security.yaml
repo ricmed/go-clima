@@ -1,0 +1,365 @@
+# Configurações de produção com segurança para o Helm Chart
+
+replicaCount: 5
+
+image:
+  repository: gcr.io/seu-projeto-id/clima
+  tag: latest
+  pullPolicy: Always
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/rate-limit: "1000"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+    nginx.ingress.kubernetes.io/whitelist-source-range: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    nginx.ingress.kubernetes.io/block-cidrs: "0.0.0.0/0"
+    nginx.ingress.kubernetes.io/block-user-agents: "curl,scanner,bot"
+  hosts:
+    - host: clima.seudominio.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: clima-tls
+      hosts:
+        - clima.seudominio.com
+
+resources:
+  limits:
+    cpu: 1500m
+    memory: 1.5Gi
+  requests:
+    cpu: 750m
+    memory: 768Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 25
+  targetCPUUtilizationPercentage: 65
+  targetMemoryUtilizationPercentage: 75
+
+env:
+  PORT: "8080"
+  WEATHER_API_KEY: "sua_chave_producao_aqui"
+  LOG_LEVEL: "info"
+  METRICS_ENABLED: "true"
+  TRACING_ENABLED: "true"
+  SECURITY_ENABLED: "true"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 90
+  periodSeconds: 20
+  timeoutSeconds: 8
+  failureThreshold: 5
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 45
+  periodSeconds: 12
+  timeoutSeconds: 5
+  failureThreshold: 4
+
+# Configurações de segurança
+security:
+  enabled: true
+  type: comprehensive
+  
+  # Configurações de pod
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    supplementalGroups: [1000]
+    capabilities:
+      drop: ["ALL"]
+    seccompProfile:
+      type: RuntimeDefault
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    privileged: false
+  
+  # Configurações de container
+  containerSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+    readOnlyRootFilesystem: true
+    privileged: false
+  
+  # Configurações de rede
+  networkPolicy:
+    enabled: true
+    ingress:
+      - from:
+          - namespaceSelector:
+              matchLabels:
+                name: ingress-nginx
+        ports:
+          - protocol: TCP
+            port: 8080
+    egress:
+      - to:
+          - namespaceSelector: {}
+        ports:
+          - protocol: TCP
+            port: 53
+          - protocol: UDP
+            port: 53
+      - to:
+          - ipBlock:
+              cidr: 0.0.0.0/0
+        ports:
+          - protocol: TCP
+            port: 443
+          - protocol: TCP
+            port: 80
+  
+  # Configurações de RBAC
+  rbac:
+    enabled: true
+    create: true
+    rules:
+      - apiGroups: [""]
+        resources: ["pods", "services", "endpoints"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["apps"]
+        resources: ["deployments", "replicasets"]
+        verbs: ["get", "list", "watch"]
+  
+  # Configurações de service account
+  serviceAccount:
+    create: true
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::SEU_ACCOUNT_ID:role/clima-service-role
+      iam.gke.io/gcp-service-account: clima-service@seu-projeto.iam.gserviceaccount.com
+  
+  # Configurações de secrets
+  secrets:
+    enabled: true
+    type: external
+    backend: vault
+    path: secret/clima
+  
+  # Configurações de certificados
+  certificates:
+    enabled: true
+    type: letsencrypt
+    email: admin@seudominio.com
+    staging: false
+  
+  # Configurações de firewall
+  firewall:
+    enabled: true
+    type: cloud
+    rules:
+      - name: clima-allow-https
+        direction: INGRESS
+        priority: 1000
+        sourceRanges: ["0.0.0.0/0"]
+        allowed:
+          - IPProtocol: TCP
+            ports: ["443"]
+      - name: clima-allow-http
+        direction: INGRESS
+        priority: 1001
+        sourceRanges: ["0.0.0.0/0"]
+        allowed:
+          - IPProtocol: TCP
+            ports: ["80"]
+  
+  # Configurações de WAF
+  waf:
+    enabled: true
+    type: cloud-armor
+    rules:
+      - name: clima-waf-rule
+        priority: 1000
+        description: "WAF rules for clima app"
+        action: "deny(403)"
+        match:
+          - expr: "evaluatePreconfiguredExpr('xss-stable')"
+          - expr: "evaluatePreconfiguredExpr('sqli-stable')"
+          - expr: "evaluatePreconfiguredExpr('lfi-stable')"
+          - expr: "evaluatePreconfiguredExpr('rfi-stable')"
+          - expr: "evaluatePreconfiguredExpr('rce-stable')"
+          - expr: "evaluatePreconfiguredExpr('methodenforcement-stable')"
+  
+  # Configurações de auditoria
+  audit:
+    enabled: true
+    type: cloud
+    logType: admin_read
+    exemptedMembers:
+      - user:admin@seudominio.com
+  
+  # Configurações de compliance
+  compliance:
+    enabled: true
+    standards:
+      - SOC2
+      - ISO27001
+      - PCI-DSS
+      - HIPAA
+  
+  # Configurações de backup
+  backup:
+    enabled: true
+    type: automated
+    schedule: "0 2 * * *"
+    retention: 90
+    encryption: true
+    crossRegion: true
+  
+  # Configurações de disaster recovery
+  disasterRecovery:
+    enabled: true
+    type: multi-region
+    regions:
+      - us-central1
+      - us-east1
+      - europe-west1
+    rto: "4h"
+    rpo: "1h"
+  
+  # Configurações de monitoramento de segurança
+  securityMonitoring:
+    enabled: true
+    type: cloud
+    alerts:
+      - name: "Suspicious Activity"
+        description: "Detect suspicious activity in the application"
+        severity: "HIGH"
+        threshold: 5
+        window: "5m"
+      - name: "Failed Authentication"
+        description: "Multiple failed authentication attempts"
+        severity: "MEDIUM"
+        threshold: 10
+        window: "10m"
+      - name: "Data Exfiltration"
+        description: "Potential data exfiltration detected"
+        severity: "CRITICAL"
+        threshold: 1
+        window: "1m"
+  
+  # Configurações de criptografia
+  encryption:
+    enabled: true
+    type: aes-256-gcm
+    keyRotation: true
+    rotationPeriod: "90d"
+  
+  # Configurações de autenticação
+  authentication:
+    enabled: true
+    type: oauth2
+    provider: google
+    scopes:
+      - openid
+      - email
+      - profile
+  
+  # Configurações de autorização
+  authorization:
+    enabled: true
+    type: rbac
+    roles:
+      - name: "admin"
+        permissions: ["*"]
+      - name: "user"
+        permissions: ["read", "write"]
+      - name: "viewer"
+        permissions: ["read"]
+  
+  # Configurações de rate limiting
+  rateLimit:
+    enabled: true
+    requests: 1000
+    window: "1m"
+    burst: 200
+    perIP: true
+    perUser: true
+  
+  # Configurações de DDoS protection
+  ddosProtection:
+    enabled: true
+    type: cloud
+    threshold: 1000
+    window: "1m"
+    action: "block"
+  
+  # Configurações de bot protection
+  botProtection:
+    enabled: true
+    type: cloud
+    rules:
+      - name: "Bot Detection"
+        description: "Detect and block bots"
+        action: "challenge"
+        threshold: 100
+        window: "1m"
+  
+  # Configurações de geolocalização
+  geolocation:
+    enabled: true
+    type: cloud
+    allowedCountries:
+      - "BR"
+      - "US"
+      - "CA"
+      - "MX"
+      - "AR"
+      - "CL"
+      - "CO"
+      - "PE"
+    blockedCountries:
+      - "XX"
+      - "YY"
+      - "ZZ"
+  
+  # Configurações de horário de funcionamento
+  businessHours:
+    enabled: true
+    timezone: "America/Sao_Paulo"
+    hours:
+      - day: "monday"
+        start: "08:00"
+        end: "18:00"
+      - day: "tuesday"
+        start: "08:00"
+        end: "18:00"
+      - day: "wednesday"
+        start: "08:00"
+        end: "18:00"
+      - day: "thursday"
+        start: "08:00"
+        end: "18:00"
+      - day: "friday"
+        start: "08:00"
+        end: "18:00"
+    action: "block"
+    message: "Service available only during business hours"

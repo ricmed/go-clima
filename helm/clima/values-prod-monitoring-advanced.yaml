@@ -1,0 +1,620 @@
+# Configurações de produção com monitoramento avançado para o Helm Chart
+
+replicaCount: 5
+
+image:
+  repository: gcr.io/seu-projeto-id/clima
+  tag: latest
+  pullPolicy: Always
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/rate-limit: "1000"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+  hosts:
+    - host: clima.seudominio.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: clima-tls
+      hosts:
+        - clima.seudominio.com
+
+resources:
+  limits:
+    cpu: 1500m
+    memory: 1.5Gi
+  requests:
+    cpu: 750m
+    memory: 768Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 25
+  targetCPUUtilizationPercentage: 65
+  targetMemoryUtilizationPercentage: 75
+
+env:
+  PORT: "8080"
+  WEATHER_API_KEY: "sua_chave_producao_aqui"
+  LOG_LEVEL: "info"
+  METRICS_ENABLED: "true"
+  TRACING_ENABLED: "true"
+  MONITORING_MODE: "advanced"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 90
+  periodSeconds: 20
+  timeoutSeconds: 8
+  failureThreshold: 4
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 45
+  periodSeconds: 12
+  timeoutSeconds: 5
+  failureThreshold: 4
+
+# Configurações de monitoramento avançado
+advancedMonitoring:
+  enabled: true
+  type: "comprehensive"
+  
+  # Configurações do Prometheus
+  prometheus:
+    enabled: true
+    type: "operator"
+    retention: "30d"
+    storage: "50Gi"
+    replicas: 3
+    resources:
+      requests:
+        memory: "2Gi"
+        cpu: "1000m"
+      limits:
+        memory: "4Gi"
+        cpu: "2000m"
+    alertmanager:
+      enabled: true
+      replicas: 3
+      resources:
+        requests:
+          memory: "100Mi"
+          cpu: "100m"
+        limits:
+          memory: "200Mi"
+          cpu: "200m"
+    grafana:
+      enabled: true
+      replicas: 2
+      resources:
+        requests:
+          memory: "256Mi"
+          cpu: "250m"
+        limits:
+          memory: "512Mi"
+          cpu: "500m"
+      dashboards:
+        - name: "clima-overview"
+          url: "https://grafana.com/grafana/dashboards/315"
+        - name: "clima-performance"
+          url: "https://grafana.com/grafana/dashboards/315"
+        - name: "clima-business"
+          url: "https://grafana.com/grafana/dashboards/315"
+      datasources:
+        - name: "prometheus"
+          type: "prometheus"
+          url: "http://prometheus-operated:9090"
+          access: "proxy"
+  
+  # Configurações do Jaeger
+  jaeger:
+    enabled: true
+    type: "production"
+    storage:
+      type: "elasticsearch"
+      options:
+        es:
+          server-urls: "http://elasticsearch:9200"
+          index-prefix: "jaeger"
+          username: "jaeger"
+          password: "jaeger"
+    resources:
+      requests:
+        memory: "512Mi"
+        cpu: "500m"
+      limits:
+        memory: "1Gi"
+        cpu: "1000m"
+  
+  # Configurações do Elasticsearch
+  elasticsearch:
+    enabled: true
+    type: "production"
+    replicas: 3
+    resources:
+      requests:
+        memory: "2Gi"
+        cpu: "1000m"
+      limits:
+        memory: "4Gi"
+        cpu: "2000m"
+    storage:
+      size: "100Gi"
+      type: "ssd"
+  
+  # Configurações do Kibana
+  kibana:
+    enabled: true
+    replicas: 2
+    resources:
+      requests:
+        memory: "512Mi"
+        cpu: "500m"
+      limits:
+        memory: "1Gi"
+        cpu: "1000m"
+  
+  # Configurações do Fluentd
+  fluentd:
+    enabled: true
+    type: "aggregator"
+    replicas: 3
+    resources:
+      requests:
+        memory: "256Mi"
+        cpu: "250m"
+      limits:
+        memory: "512Mi"
+        cpu: "500m"
+    config:
+      sources:
+        - name: "tail"
+          path: "/var/log/containers/*.log"
+          pos_file: "/var/log/fluentd-containers.log.pos"
+          tag: "kubernetes.*"
+          read_from_head: "true"
+      filters:
+        - name: "kubernetes"
+          tag: "kubernetes.*"
+          kubernetes_url: "https://kubernetes.default.svc"
+          bearer_token_file: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+          ca_file: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+          verify_ssl: "true"
+      outputs:
+        - name: "elasticsearch"
+          tag: "kubernetes.*"
+          host: "elasticsearch"
+          port: "9200"
+          logstash_format: "true"
+          logstash_prefix: "k8s"
+  
+  # Configurações do Istio
+  istio:
+    enabled: true
+    type: "production"
+    version: "1.18"
+    components:
+      - name: "pilot"
+        replicas: 3
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+      - name: "mixer"
+        replicas: 3
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+      - name: "telemetry"
+        replicas: 3
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+  
+  # Configurações do Kiali
+  kiali:
+    enabled: true
+    type: "production"
+    replicas: 2
+    resources:
+      requests:
+        memory: "256Mi"
+        cpu: "250m"
+      limits:
+        memory: "512Mi"
+        cpu: "500m"
+  
+  # Configurações do Zipkin
+  zipkin:
+    enabled: true
+    type: "production"
+    replicas: 2
+    resources:
+      requests:
+        memory: "256Mi"
+        cpu: "250m"
+      limits:
+        memory: "512Mi"
+        cpu: "500m"
+  
+  # Configurações do OpenTelemetry
+  openTelemetry:
+    enabled: true
+    type: "collector"
+    replicas: 3
+    resources:
+      requests:
+        memory: "512Mi"
+        cpu: "500m"
+      limits:
+        memory: "1Gi"
+        cpu: "1000m"
+    config:
+      receivers:
+        - name: "otlp"
+          protocols:
+            grpc:
+              endpoint: "0.0.0.0:4317"
+            http:
+              endpoint: "0.0.0.0:4318"
+      processors:
+        - name: "batch"
+          timeout: "1s"
+          send_batch_size: 1024
+        - name: "memory_limiter"
+          check_interval: "1s"
+          limit_mib: 1500
+      exporters:
+        - name: "otlp"
+          endpoint: "jaeger:4317"
+          tls:
+            insecure: true
+        - name: "logging"
+          loglevel: "debug"
+      service:
+        pipelines:
+          traces:
+            receivers: ["otlp"]
+            processors: ["batch", "memory_limiter"]
+            exporters: ["otlp", "logging"]
+  
+  # Configurações de métricas customizadas
+  customMetrics:
+    enabled: true
+    metrics:
+      - name: "http_requests_total"
+        type: "counter"
+        help: "Total number of HTTP requests"
+        labels: ["method", "route", "status", "zone", "region", "pod"]
+      
+      - name: "http_request_duration_seconds"
+        type: "histogram"
+        help: "HTTP request duration in seconds"
+        buckets: [0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60]
+        labels: ["method", "route", "zone", "region"]
+      
+      - name: "http_requests_in_flight"
+        type: "gauge"
+        help: "Current number of HTTP requests being processed"
+        labels: ["method", "route", "zone", "region"]
+      
+      - name: "business_metrics_cep_requests"
+        type: "counter"
+        help: "Total number of CEP requests"
+        labels: ["cep_prefix", "region", "city"]
+      
+      - name: "business_metrics_weather_requests"
+        type: "counter"
+        help: "Total number of weather requests"
+        labels: ["city", "region", "country"]
+      
+      - name: "business_metrics_response_time_by_cep"
+        type: "histogram"
+        help: "Response time by CEP region"
+        buckets: [0.1, 0.25, 0.5, 1, 2.5, 5, 10]
+        labels: ["cep_prefix", "region"]
+      
+      - name: "business_metrics_success_rate"
+        type: "gauge"
+        help: "Success rate of requests"
+        labels: ["endpoint", "region"]
+      
+      - name: "business_metrics_error_rate"
+        type: "gauge"
+        help: "Error rate of requests"
+        labels: ["endpoint", "region", "error_type"]
+      
+      - name: "business_metrics_user_satisfaction"
+        type: "gauge"
+        help: "User satisfaction score"
+        labels: ["region", "endpoint"]
+      
+      - name: "business_metrics_business_value"
+        type: "counter"
+        help: "Business value generated"
+        labels: ["region", "endpoint", "value_type"]
+  
+  # Configurações de alertas avançados
+  advancedAlerts:
+    enabled: true
+    rules:
+      # Alertas de performance
+      - alert: "High Response Time"
+        expr: "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 1.0"
+        for: "3m"
+        labels:
+          severity: "warning"
+          category: "performance"
+        annotations:
+          summary: "High response time detected"
+          description: "95th percentile response time is {{ $value }}s"
+          runbook_url: "https://runbook.example.com/high-response-time"
+      
+      - alert: "High Error Rate"
+        expr: "rate(http_requests_total{status=~\"5..\"}[5m]) > 0.1"
+        for: "2m"
+        labels:
+          severity: "critical"
+          category: "reliability"
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate is {{ $value }} errors per second"
+          runbook_url: "https://runbook.example.com/high-error-rate"
+      
+      # Alertas de recursos
+      - alert: "High CPU Usage"
+        expr: "rate(container_cpu_usage_seconds_total{container=\"clima\"}[5m]) > 0.8"
+        for: "10m"
+        labels:
+          severity: "warning"
+          category: "resources"
+        annotations:
+          summary: "High CPU usage detected"
+          description: "CPU usage is {{ $value }} cores"
+          runbook_url: "https://runbook.example.com/high-cpu-usage"
+      
+      - alert: "High Memory Usage"
+        expr: "container_memory_usage_bytes{container=\"clima\"} > 1.2e9"
+        for: "10m"
+        labels:
+          severity: "warning"
+          category: "resources"
+        annotations:
+          summary: "High memory usage detected"
+          description: "Memory usage is {{ $value }} bytes"
+          runbook_url: "https://runbook.example.com/high-memory-usage"
+      
+      # Alertas de negócio
+      - alert: "Low Success Rate"
+        expr: "rate(http_requests_total{status=~\"2..\"}[5m]) / rate(http_requests_total[5m]) < 0.95"
+        for: "5m"
+        labels:
+          severity: "critical"
+          category: "business"
+        annotations:
+          summary: "Low success rate detected"
+          description: "Success rate is {{ $value | humanizePercentage }}"
+          runbook_url: "https://runbook.example.com/low-success-rate"
+      
+      - alert: "High Business Error Rate"
+        expr: "rate(business_metrics_error_rate[5m]) > 0.05"
+        for: "5m"
+        labels:
+          severity: "critical"
+          category: "business"
+        annotations:
+          summary: "High business error rate detected"
+          description: "Business error rate is {{ $value }}"
+          runbook_url: "https://runbook.example.com/high-business-error-rate"
+      
+      # Alertas de disponibilidade
+      - alert: "Service Down"
+        expr: "up{job=\"clima\"} == 0"
+        for: "1m"
+        labels:
+          severity: "critical"
+          category: "availability"
+        annotations:
+          summary: "Service is down"
+          description: "Service {{ $labels.instance }} is down"
+          runbook_url: "https://runbook.example.com/service-down"
+      
+      - alert: "High Pod Restart Rate"
+        expr: "rate(kube_pod_container_status_restarts_total{container=\"clima\"}[15m]) > 0.1"
+        for: "5m"
+        labels:
+          severity: "warning"
+          category: "availability"
+        annotations:
+          summary: "High pod restart rate detected"
+          description: "Pod restart rate is {{ $value }} restarts per second"
+          runbook_url: "https://runbook.example.com/high-pod-restart-rate"
+      
+      # Alertas de SLA
+      - alert: "SLA Violation - Response Time"
+        expr: "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket[5m])) > 2.0"
+        for: "5m"
+        labels:
+          severity: "critical"
+          category: "sla"
+        annotations:
+          summary: "SLA violation - Response time"
+          description: "99th percentile response time is {{ $value }}s (SLA: 2s)"
+          runbook_url: "https://runbook.example.com/sla-violation-response-time"
+      
+      - alert: "SLA Violation - Availability"
+        expr: "up{job=\"clima\"} < 0.999"
+        for: "5m"
+        labels:
+          severity: "critical"
+          category: "sla"
+        annotations:
+          summary: "SLA violation - Availability"
+          description: "Service availability is {{ $value | humanizePercentage }} (SLA: 99.9%)"
+          runbook_url: "https://runbook.example.com/sla-violation-availability"
+  
+  # Configurações de dashboards
+  dashboards:
+    enabled: true
+    type: "comprehensive"
+    dashboards:
+      - name: "clima-overview"
+        title: "Clima App Overview"
+        description: "Overview of the Clima application"
+        tags: ["clima", "overview", "business"]
+        refresh: "30s"
+        time:
+          from: "now-1h"
+          to: "now"
+      
+      - name: "clima-performance"
+        title: "Clima App Performance"
+        description: "Performance metrics for the Clima application"
+        tags: ["clima", "performance", "technical"]
+        refresh: "15s"
+        time:
+          from: "now-30m"
+          to: "now"
+      
+      - name: "clima-business"
+        title: "Clima App Business Metrics"
+        description: "Business metrics for the Clima application"
+        tags: ["clima", "business", "kpi"]
+        refresh: "1m"
+        time:
+          from: "now-24h"
+          to: "now"
+      
+      - name: "clima-infrastructure"
+        title: "Clima App Infrastructure"
+        description: "Infrastructure metrics for the Clima application"
+        tags: ["clima", "infrastructure", "technical"]
+        refresh: "30s"
+        time:
+          from: "now-1h"
+          to: "now"
+      
+      - name: "clima-alerts"
+        title: "Clima App Alerts"
+        description: "Alert status for the Clima application"
+        tags: ["clima", "alerts", "monitoring"]
+        refresh: "10s"
+        time:
+          from: "now-1h"
+          to: "now"
+  
+  # Configurações de relatórios
+  reporting:
+    enabled: true
+    type: "automated"
+    reports:
+      - name: "daily-summary"
+        schedule: "0 8 * * *"
+        format: "pdf"
+        recipients: ["ops@example.com", "management@example.com"]
+        template: "daily-summary-template"
+      
+      - name: "weekly-performance"
+        schedule: "0 9 * * 1"
+        format: "pdf"
+        recipients: ["ops@example.com", "management@example.com", "stakeholders@example.com"]
+        template: "weekly-performance-template"
+      
+      - name: "monthly-business-review"
+        schedule: "0 10 1 * *"
+        format: "pdf"
+        recipients: ["management@example.com", "stakeholders@example.com", "board@example.com"]
+        template: "monthly-business-review-template"
+  
+  # Configurações de integração
+  integrations:
+    enabled: true
+    type: "comprehensive"
+    integrations:
+      - name: "slack"
+        type: "notification"
+        config:
+          webhook_url: "https://hooks.slack.com/services/XXX/YYY/ZZZ"
+          channel: "#alerts"
+          username: "Clima Monitor"
+          icon_emoji: ":warning:"
+      
+      - name: "email"
+        type: "notification"
+        config:
+          smtp_server: "smtp.gmail.com"
+          smtp_port: 587
+          username: "alerts@example.com"
+          password: "password"
+          from: "alerts@example.com"
+          to: ["ops@example.com", "management@example.com"]
+      
+      - name: "pagerduty"
+        type: "incident"
+        config:
+          service_key: "service-key"
+          escalation_policy: "default"
+      
+      - name: "jira"
+        type: "ticket"
+        config:
+          url: "https://jira.example.com"
+          username: "monitoring"
+          password: "password"
+          project: "OPS"
+          issue_type: "Bug"
+      
+      - name: "datadog"
+        type: "metrics"
+        config:
+          api_key: "api-key"
+          app_key: "app-key"
+          site: "datadoghq.com"
+      
+      - name: "newrelic"
+        type: "metrics"
+        config:
+          license_key: "license-key"
+          account_id: "account-id"
+      
+      - name: "splunk"
+        type: "logs"
+        config:
+          host: "splunk.example.com"
+          port: 8089
+          username: "monitoring"
+          password: "password"
+          index: "clima-logs"
